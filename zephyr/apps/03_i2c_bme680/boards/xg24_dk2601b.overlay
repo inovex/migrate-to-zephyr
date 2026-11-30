@@ -1,0 +1,14 @@
+/*
+ * BME680 breakout on the I2C bus of the xG24-DK2601B (EFR32MG24), e.g. via
+ * the expansion header (EXP 15 = SCL, EXP 16 = SDA). Build-tested only.
+ *
+ * The board has no Arduino header, so the node goes onto i2c0 directly.
+ * That bus already carries a BMP384 at 0x77 (see the board's devicetree),
+ * so the BME680 has to be strapped to 0x76 (SDO to GND).
+ */
+&i2c0 {
+	bme680: bme680@76 {
+		compatible = "bosch,bme680";
+		reg = <0x76>;
+	};
+};

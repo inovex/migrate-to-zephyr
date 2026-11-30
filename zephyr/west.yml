@@ -1,0 +1,27 @@
+# West manifest: pins the Zephyr version these examples were tested with.
+#
+#   west init -m https://github.com/<owner>/migrate-to-zephyr --mf zephyr/west.yml ws
+#   cd ws && west update && west patch apply
+#
+# Only the modules the example boards need are fetched (name-allowlist), which
+# keeps the workspace small. Add the HAL of another vendor here to try a
+# different board.
+manifest:
+  self:
+    path: migrate-to-zephyr
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      # v4.5.0-rc1+297 (main, 2026-10-07), the version all measurements were taken with
+      revision: 653d367889f55dbcf6d4bc09cc7dbf97894a4251
+      import:
+        name-allowlist:
+          - cmsis_6     # Cortex-M core headers
+          - hal_stm32   # NUCLEO-G474RE
+          - hal_nxp     # FRDM-K64F, FRDM-MCXN947 (build-tested only)
+          - hal_silabs  # xG24-DK2601B (build-tested only)

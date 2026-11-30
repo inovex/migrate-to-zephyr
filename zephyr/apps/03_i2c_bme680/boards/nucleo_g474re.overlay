@@ -1,0 +1,15 @@
+/*
+ * BME680 breakout on the Arduino header I2C (I2C1: PB8 = SCL, PB9 = SDA).
+ *
+ * This is the whole "driver port": the in-tree bosch,bme680 driver binds to
+ * this node. The address depends on the breakout's SDO pin (0x76 or 0x77).
+ */
+&arduino_i2c {
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_FAST>;
+
+	bme680: bme680@77 {
+		compatible = "bosch,bme680";
+		reg = <0x77>;
+	};
+};

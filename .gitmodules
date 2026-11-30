@@ -1,0 +1,42 @@
+[submodule "bare-metal/third_party/stm32g4xx_hal_driver"]
+	path = bare-metal/third_party/stm32g4xx_hal_driver
+	url = https://github.com/STMicroelectronics/stm32g4xx_hal_driver.git
+[submodule "bare-metal/third_party/cmsis_device_g4"]
+	path = bare-metal/third_party/cmsis_device_g4
+	url = https://github.com/STMicroelectronics/cmsis_device_g4.git
+[submodule "bare-metal/third_party/cmsis_core"]
+	path = bare-metal/third_party/cmsis_core
+	url = https://github.com/STMicroelectronics/cmsis_core.git
+[submodule "bare-metal/third_party/BME68x_SensorAPI"]
+	path = bare-metal/third_party/BME68x_SensorAPI
+	url = https://github.com/boschsensortec/BME68x_SensorAPI.git
+[submodule "freertos/third_party/FreeRTOS-Kernel"]
+	path = freertos/third_party/FreeRTOS-Kernel
+	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git
+[submodule "freertos/third_party/stm32g4xx_hal_driver"]
+	path = freertos/third_party/stm32g4xx_hal_driver
+	url = https://github.com/STMicroelectronics/stm32g4xx_hal_driver.git
+[submodule "freertos/third_party/cmsis_device_g4"]
+	path = freertos/third_party/cmsis_device_g4
+	url = https://github.com/STMicroelectronics/cmsis_device_g4.git
+[submodule "freertos/third_party/cmsis_core"]
+	path = freertos/third_party/cmsis_core
+	url = https://github.com/STMicroelectronics/cmsis_core.git
+[submodule "freertos/third_party/BME68x_SensorAPI"]
+	path = freertos/third_party/BME68x_SensorAPI
+	url = https://github.com/boschsensortec/BME68x_SensorAPI.git
+[submodule "threadx/third_party/threadx"]
+	path = threadx/third_party/threadx
+	url = https://github.com/eclipse-threadx/threadx.git
+[submodule "threadx/third_party/stm32g4xx_hal_driver"]
+	path = threadx/third_party/stm32g4xx_hal_driver
+	url = https://github.com/STMicroelectronics/stm32g4xx_hal_driver.git
+[submodule "threadx/third_party/cmsis_device_g4"]
+	path = threadx/third_party/cmsis_device_g4
+	url = https://github.com/STMicroelectronics/cmsis_device_g4.git
+[submodule "threadx/third_party/cmsis_core"]
+	path = threadx/third_party/cmsis_core
+	url = https://github.com/STMicroelectronics/cmsis_core.git
+[submodule "threadx/third_party/BME68x_SensorAPI"]
+	path = threadx/third_party/BME68x_SensorAPI
+	url = https://github.com/boschsensortec/BME68x_SensorAPI.git

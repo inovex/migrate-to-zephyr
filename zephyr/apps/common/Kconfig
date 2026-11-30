@@ -1,0 +1,11 @@
+# Options shared by all example apps (sourced from each app's Kconfig)
+
+config APP_MEASURE_LATENCY
+	bool "Measure Task A -> Task B notification latency"
+	default y
+	select TIMING_FUNCTIONS
+	help
+	  Task A stamps each sample with timing_counter_get() when publishing
+	  it, Task B reports min/max cycles until it has the sample. On
+	  Cortex-M the timing API reads the DWT cycle counter, the same
+	  counter the FreeRTOS/ThreadX/bare-metal versions use.

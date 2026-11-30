@@ -1,0 +1,16 @@
+# Patches applied on top of the pinned Zephyr revision with `west patch apply`
+# (schema: zephyr/scripts/schemas/patch-schema.yml).
+patches:
+  - path: zephyr/0001-bme680-wait-for-the-measurement-in-sample_fetch.patch
+    sha256sum: aaeb05848005e1cd4033027e72643642ab2bfd7c8aeaa8c98bc882a9e9a7a706
+    module: zephyr
+    author: Tobias Kaestner
+    email: tobias.kaestner@inovex.de
+    date: 2026-10-16
+    upstreamable: true
+    merge-status: false
+    comments: |
+      bme680: sensor_sample_fetch() returns the previous measurement in
+      steady state (new-data flag polled 1 ms after the trigger, while it is
+      still set from the last conversion). Introduced in v3.7.0 (b67185b90d8).
+      Not yet submitted upstream at the time of writing.

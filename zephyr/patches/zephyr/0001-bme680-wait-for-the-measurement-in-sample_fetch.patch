@@ -1,0 +1,134 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tobias Kaestner <tobias.kaestner@inovex.de>
+Date: Fri, 16 Oct 2026 19:18:31 +0200
+Subject: [PATCH] drivers: sensor: bme680: wait for the measurement in
+ sample_fetch
+
+bme680_sample_fetch() triggers a forced measurement and starts polling
+the new-data flag after 1 ms. Unless the status register was read since
+the previous measurement completed, that flag is still set until the
+sensor has started the new conversion, a few ms after the trigger. In
+steady state every fetch therefore returned after ~2 ms with the result
+of the previous fetch, one sampling period old.
+
+Sleep for the expected TPH conversion plus heater duration before
+polling, as the async path already does, and move the duration macros
+to bme680.h so both paths share them.
+
+Measured on a NUCLEO-G474RE with a BME680 and the default settings:
+a fetch now takes 241 ms instead of 2 ms, and the new-data flag is set
+when polling starts.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Tobias Kaestner <tobias.kaestner@inovex.de>
+---
+ drivers/sensor/bosch/bme680/bme680.c       | 29 ++++++++++++++--------
+ drivers/sensor/bosch/bme680/bme680.h       | 22 +++++++++++++---
+ drivers/sensor/bosch/bme680/bme680_async.c | 13 ----------
+ 3 files changed, 37 insertions(+), 27 deletions(-)
+
+diff --git a/drivers/sensor/bosch/bme680/bme680.c b/drivers/sensor/bosch/bme680/bme680.c
+index 1c9cf3ed8f3..497fa52ae89 100644
+--- a/drivers/sensor/bosch/bme680/bme680.c
++++ b/drivers/sensor/bosch/bme680/bme680.c
+@@ -220,21 +220,28 @@ static int bme680_sample_fetch(const struct device *dev, enum sensor_channel cha
+ 		return ret;
+ 	}
+ 
+-	do {
+-		/* Wait for at most the full measurement duration for data.
+-		 * Initial delay after boot has been measured at 170ms with the
+-		 * low power heater profile. Subsequent triggers are < 1ms.
+-		 */
+-		if (cnt++ > BME680_MEAS_TIMEOUT_MS) {
+-			return -EAGAIN;
+-		}
+-		k_sleep(K_MSEC(1));
++	/* Sleep for the expected measurement duration before polling. The
++	 * new-data flag of the previous measurement stays set until the
++	 * sensor has started the new one (a few ms after the trigger), so
++	 * polling right away would return the previous, one period old,
++	 * result.
++	 */
++	k_sleep(K_MSEC(BME680_MEAS_DUR_MS));
++
++	for (;;) {
+ 		ret = bme680_reg_read(dev, BME680_REG_MEAS_STATUS, &status, 1);
+ 		if (ret < 0) {
+ 			return ret;
+ 		}
+-	} while (!(status & BME680_MSK_NEW_DATA));
+-	LOG_DBG("New data after %d ms", cnt);
++		if (status & BME680_MSK_NEW_DATA) {
++			break;
++		}
++		if (cnt++ >= BME680_MEAS_POLL_TIMEOUT_MS) {
++			return -EAGAIN;
++		}
++		k_sleep(K_MSEC(1));
++	}
++	LOG_DBG("New data %d ms after the expected %u ms", cnt, BME680_MEAS_DUR_MS);
+ 
+ 	ret = bme680_reg_read(dev, BME680_REG_FIELD0, (uint8_t *)&data_regs,
+ 			      sizeof(data_regs));
+diff --git a/drivers/sensor/bosch/bme680/bme680.h b/drivers/sensor/bosch/bme680/bme680.h
+index 12e9c018a37..1a6b3ebf2fe 100644
+--- a/drivers/sensor/bosch/bme680/bme680.h
++++ b/drivers/sensor/bosch/bme680/bme680.h
+@@ -166,10 +166,26 @@ struct bme680_config {
+ #define BME680_HEATR_DUR_MS                             1943
+ #endif
+ 
+-/* Forced-mode data-ready time is the TPH conversion time plus the programmed
+- * gas heater duration.
++/* Oversampling register field value to number of measurement cycles: {0, 1, 2, 4, 8, 16} */
++#define BME680_OS_CYCLES(os) ((os) == 0U ? 0U : (1U << ((os) - 1U)))
++
++#define BME680_TPH_CYCLES (BME680_OS_CYCLES(BME680_TEMP_OVER >> 5) +			\
++			   BME680_OS_CYCLES(BME680_PRESS_OVER >> 2) +			\
++			   BME680_OS_CYCLES((uint32_t)BME680_HUMIDITY_OVER))
++
++/* 1963us per cycle, 4 x 477us TPH switching, 5 x 477us gas measurement, 1000us wake-up */
++#define BME680_TPH_DUR_US ((BME680_TPH_CYCLES * 1963U) + (477U * 9U) + 1000U)
++
++/* Forced-mode data-ready time: the gas heater runs after the TPH conversion,
++ * so both durations add up.
+  */
+-#define BME680_MEAS_TIMEOUT_MS                          (BME680_HEATR_DUR_MS + 100)
++#define BME680_MEAS_DUR_MS (BME680_HEATR_DUR_MS + DIV_ROUND_UP(BME680_TPH_DUR_US, 1000U))
++
++/* Wait used by the async path, with a margin on top of the expected duration */
++#define BME680_MEAS_WAIT_MS (BME680_MEAS_DUR_MS + 5U)
++
++/* How long sample_fetch keeps polling for data beyond the expected duration */
++#define BME680_MEAS_POLL_TIMEOUT_MS                     100
+ 
+ #if defined CONFIG_BME680_FILTER_OFF
+ #define BME680_FILTER                   0
+diff --git a/drivers/sensor/bosch/bme680/bme680_async.c b/drivers/sensor/bosch/bme680/bme680_async.c
+index dad79d8e9df..6370d3c27a9 100644
+--- a/drivers/sensor/bosch/bme680/bme680_async.c
++++ b/drivers/sensor/bosch/bme680/bme680_async.c
+@@ -17,19 +17,6 @@
+ 
+ LOG_MODULE_DECLARE(bme680, CONFIG_SENSOR_LOG_LEVEL);
+ 
+-/* Oversampling register field value to number of measurement cycles: {0, 1, 2, 4, 8, 16} */
+-#define BME680_OS_CYCLES(os) ((os) == 0U ? 0U : (1U << ((os) - 1U)))
+-
+-#define BME680_TPH_CYCLES (BME680_OS_CYCLES(BME680_TEMP_OVER >> 5) +			\
+-			   BME680_OS_CYCLES(BME680_PRESS_OVER >> 2) +			\
+-			   BME680_OS_CYCLES((uint32_t)BME680_HUMIDITY_OVER))
+-
+-/* 1963us per cycle, 4 x 477us TPH switching, 5 x 477us gas measurement, 1000us wake-up */
+-#define BME680_TPH_DUR_US ((BME680_TPH_CYCLES * 1963U) + (477U * 9U) + 1000U)
+-
+-/* The gas heater runs after the TPH conversion, so both durations add up */
+-#define BME680_MEAS_WAIT_MS (BME680_HEATR_DUR_MS + DIV_ROUND_UP(BME680_TPH_DUR_US, 1000U) + 5U)
+-
+ static void bme680_start_transfer(struct rtio_iodev_sqe *iodev_sqe,
+ 								  const struct device *dev);
+ 
+-- 
+2.56.0
+
